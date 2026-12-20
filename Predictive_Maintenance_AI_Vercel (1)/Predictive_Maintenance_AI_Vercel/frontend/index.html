@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Machine failure risk prediction using machine learning.">
+  <title>Predictive Maintenance AI</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-mark">PM</span><span>Predictive<span class="brand-light">Maintenance AI</span></span></a>
+      <div class="top-actions">
+        <button id="print-btn" class="ghost" type="button" title="Print or save the current results as a PDF">Report (PDF)</button>
+        <span class="status"><i></i> ML-powered analysis</span>
+      </div>
+    </header>
+
+    <main>
+      <div id="print-meta" class="print-only"></div>
+
+      <div id="key-bar" class="notice hidden">
+        <strong>API key required.</strong> This deployment is protected.
+        <input id="api-key" type="password" placeholder="Enter API key" autocomplete="off">
+        <button id="save-key" class="secondary" type="button">Save</button>
+      </div>
+      <div id="thr-banner" class="notice hidden"></div>
+
+      <section class="hero">
+        <div class="eyebrow">INDUSTRIAL INTELLIGENCE · MACHINE LEARNING</div>
+        <h1>Predict problems.<br><span>Prevent downtime.</span></h1>
+        <p>Submit machine sensor readings to estimate the likelihood of a machine failure, see the likely cause, and support maintenance planning.</p>
+      </section>
+
+      <section class="content-grid">
+        <div class="panel input-panel">
+          <div class="panel-heading">
+            <div><div class="eyebrow">PREDICTION INPUT</div><h2>Machine sensor readings</h2></div>
+            <span class="step">01 / INPUT</span>
+          </div>
+          <div class="presets" id="presets"><span>Try an example:</span>
+            <button type="button" data-preset="healthy">Healthy</button><button type="button" data-preset="hdf">Heat dissipation</button><button type="button" data-preset="pwf">Power failure</button><button type="button" data-preset="osf">Overstrain</button><button type="button" data-preset="wear">Worn tool</button></div>
+          <form id="prediction-form">
+            <div class="fields">
+              <label>Air temperature <small>Kelvin (K)</small><input name="air_temperature" type="number" step="0.1" min="250" max="350" value="300.0" required></label>
+              <label>Process temperature <small>Kelvin (K)</small><input name="process_temperature" type="number" step="0.1" min="250" max="370" value="310.0" required></label>
+              <label>Rotational speed <small>Revolutions per minute</small><input name="rotational_speed" type="number" step="1" min="100" max="10000" value="1500" required></label>
+              <label>Torque <small>Newton metres (Nm)</small><input name="torque" type="number" step="0.1" min="0" max="200" value="40.0" required></label>
+              <label>Tool wear <small>Minutes (min)</small><input name="tool_wear" type="number" step="1" min="0" max="300" value="100" required></label>
+              <label>Product type <small>Quality variant (L / M / H)</small><select name="machine_type"><option value="L">L - Low quality</option><option value="M" selected>M - Medium quality</option><option value="H">H - High quality</option></select></label>
+              <label class="wide">Machine ID <small>Optional. Used to track this machine over time</small><input name="machine_id" type="text" maxlength="60" placeholder="e.g. PUMP-07"></label>
+            </div>
+            <div class="actions">
+              <button class="primary" id="predict-btn" type="submit">Analyze machine <span>→</span></button>
+              <button class="secondary" id="reset-btn" type="reset">Reset values</button>
+            </div>
+          </form>
+          <div class="upload-box">
+            <div><strong>Have multiple readings?</strong><p>Upload a CSV (up to 500 rows) and analyze every machine at once.</p></div>
+            <label class="upload-button">Choose CSV<input id="csv-upload" type="file" accept=".csv,text/csv" hidden></label>
+          </div>
+          <label class="check"><input id="notify" type="checkbox"> Send an alert for high-risk machines (needs a webhook configured on the server)</label>
+          <p class="hint">CSV headers: Air temperature [K], Process temperature [K], Rotational speed [rpm], Torque [Nm], Tool wear [min]; optional: Type (L/M/H, default M) and Machine ID (or Product ID). The original ai4i2020.csv works directly.</p>
+        </div>
+
+        <div class="panel result-panel">
+          <div class="panel-heading"><div><div class="eyebrow">MODEL OUTPUT</div><h2>Prediction result</h2></div><span class="step">02 / RESULT</span></div>
+          <div id="empty-state" class="empty-state"><div class="pulse-icon">⌁</div><h3>Awaiting sensor data</h3><p>Enter readings and run an analysis to see the model's estimate.</p></div>
+          <div id="result" class="result hidden" aria-live="polite">
+            <div class="risk-label">ESTIMATED FAILURE RISK</div>
+            <div class="probability"><span id="probability">—</span><small>%</small></div>
+            <div id="risk-pill" class="risk-pill">—</div>
+            <h3 id="prediction-label">—</h3>
+            <p id="advice" class="advice"></p>
+            <div class="meter"><div id="meter-fill"></div><i id="meter-thr" title="Alert threshold"></i></div>
+            <div class="meter-legend"><span>0%</span><span id="thr-label">alert threshold</span><span>100%</span></div>
+            <div id="modes-box" class="subbox hidden"><h4>Likely cause</h4><ul id="modes" class="indicators"></ul></div>
+            <div id="drivers-box" class="subbox hidden"><h4>What is driving this score</h4><ul id="drivers" class="drivers"></ul><p class="tiny">Sensitivity check: the change in risk if that reading were replaced by its typical value.</p></div>
+            <ul id="warnings" class="indicators warnings"></ul>
+            <h4 class="subhead">Condition checks</h4>
+            <ul id="indicators" class="indicators"></ul>
+            <p class="result-foot" id="result-foot">Model</p>
+          </div>
+          <div id="error-box" class="error-box hidden"></div>
+        </div>
+      </section>
+
+      <section id="batch-section" class="panel batch hidden">
+        <div class="panel-heading"><div><div class="eyebrow">BATCH ANALYSIS</div><h2>CSV results</h2></div><button id="download-csv" class="secondary" type="button">Download results CSV</button></div>
+        <div id="batch-summary" class="batch-summary"></div>
+        <div id="drift-box" class="drift hidden"></div>
+        <div class="table-wrap"><table id="batch-table"><thead><tr><th>#</th><th>Machine</th><th>Type</th><th>Probability</th><th>Risk</th><th>Likely cause</th><th>Why</th></tr></thead><tbody></tbody></table></div>
+        <p class="hint" id="batch-note"></p>
+      </section>
+
+      <section id="history-section" class="panel history">
+        <div class="panel-heading"><div><div class="eyebrow">HISTORY &amp; TRENDS</div><h2>Risk over time</h2></div>
+          <div class="head-actions"><select id="history-machine" aria-label="Machine"></select><button id="history-export" class="secondary" type="button">Export CSV</button><button id="history-clear" class="secondary" type="button">Clear</button></div></div>
+        <div id="history-empty" class="hint">No saved predictions yet. Analyze a machine (give it a Machine ID to follow it over time) and it will appear here.</div>
+        <canvas id="trend" height="220" class="hidden"></canvas>
+        <div class="table-wrap hidden" id="history-table-wrap"><table id="history-table"><thead><tr><th>Time</th><th>Machine</th><th>Type</th><th>Probability</th><th>Risk</th></tr></thead><tbody></tbody></table></div>
+        <p class="hint">History is stored only in this browser (up to 300 entries). It is not sent to or kept by the server.</p>
+      </section>
+
+      <section class="panel perf" id="perf-section">
+        <div class="panel-heading"><div><div class="eyebrow">MODEL PERFORMANCE</div><h2>How good is the model?</h2></div><span class="step" id="perf-meta">loading…</span></div>
+        <div id="perf-grid" class="perf-grid"></div>
+        <p class="hint" id="perf-note"></p>
+
+        <div class="split">
+          <div class="subbox"><h4>Failure-mode detection</h4><table class="mini" id="modes-table"><thead><tr><th>Mode</th><th>Recall</th><th>Precision</th><th>Test failures</th></tr></thead><tbody></tbody></table>
+            <p class="tiny">Tool-wear failures happen at a random moment in this dataset, so they cannot be identified reliably. The other three follow clear physical rules.</p></div>
+          <div class="subbox" id="cost-box"><h4>Cost calculator</h4>
+            <div class="cost-inputs"><label>Cost of one missed failure<input id="cost-fn" type="number" min="0" step="100"></label><label>Cost of one false alarm<input id="cost-fp" type="number" min="0" step="10"></label></div>
+            <div id="cost-out" class="cost-out"></div>
+            <div class="actions"><button id="cost-apply" class="secondary" type="button">Use this threshold</button><button id="cost-reset" class="secondary" type="button">Reset to default</button></div>
+            <p class="tiny">Based on cross-validated predictions on the training data, per 1000 machines. Replace the example costs with your own.</p></div>
+        </div>
+        <p class="hint" id="registry-note"></p>
+      </section>
+
+      <section class="lower-grid">
+        <div class="info-card"><span class="info-number">01</span><h3>Sensor analysis</h3><p>Uses five process and machine-condition measurements plus the product type as model inputs.</p></div>
+        <div class="info-card"><span class="info-number">02</span><h3>Calibrated ML estimate</h3><p>A Random Forest + Gradient Boosting ensemble on physics-based features. Probabilities are calibrated, so 20% means about 1 in 5.</p></div>
+        <div class="info-card"><span class="info-number">03</span><h3>Maintenance support</h3><p>Risk bands, likely cause and drift checks help prioritise review; they are not certified safety thresholds.</p></div>
+      </section>
+      <div class="disclaimer"><strong>Important:</strong> This is an academic decision-support prototype trained on the public AI4I 2020 benchmark dataset. It does not connect to physical machines or receive live sensor data. Predictions are estimates, not guarantees or engineering safety advice.</div>
+    </main>
+    <footer>Predictive Maintenance AI <span>Built with Python · scikit-learn · Vercel</span></footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
